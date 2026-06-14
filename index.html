@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Gate Entry — QR Scanner</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f0f2f5;min-height:100vh;color:#1a1a2e}
+
+  .header{background:#1E3A5F;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:10}
+  .header-icon{width:34px;height:34px;background:rgba(255,255,255,.15);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px}
+  .header h1{font-size:15px;font-weight:600;margin:0}
+  .header p{font-size:11px;opacity:.7;margin:0}
+
+  .tabs{display:flex;background:#fff;border-bottom:1px solid #e8eaed;position:sticky;top:62px;z-index:9}
+  .tab{flex:1;padding:11px 4px;text-align:center;font-size:12px;font-weight:500;color:#888;cursor:pointer;border-bottom:2px solid transparent;transition:.15s}
+  .tab.active{color:#1E3A5F;border-bottom-color:#1E3A5F}
+  .tab-icon{font-size:18px;display:block;margin-bottom:2px}
+
+  .panel{display:none;padding:14px}
+  .panel.active{display:block}
+
+  .card{background:#fff;border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .card-label{font-size:10px;font-weight:700;color:#aaa;text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px}
+
+  .mode-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+  .mode-btn{padding:16px 8px;border-radius:10px;border:2px solid #e8eaed;background:#fff;font-size:14px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;transition:.15s;color:#555}
+  .mode-btn .micon{font-size:26px}
+  .mode-btn.in-active{border-color:#22c55e;background:#f0fdf4;color:#15803d}
+  .mode-btn.out-active{border-color:#ef4444;background:#fef2f2;color:#b91c1c}
+
+  .mode-hint{text-align:center;font-size:12px;color:#888;margin-bottom:14px;min-height:16px}
+  .mode-hint.in{color:#15803d;font-weight:500}
+  .mode-hint.out{color:#b91c1c;font-weight:500}
+
+  .qr-input-row{display:flex;gap:8px;margin-bottom:10px}
+  .qr-input-row input{flex:1;padding:12px;border:1.5px solid #e0e0e0;border-radius:10px;font-size:16px;background:#fafafa;color:#1a1a2e;outline:none}
+  .qr-input-row input:focus{border-color:#1E3A5F;background:#fff}
+  .cam-btn{padding:12px 14px;border-radius:10px;border:1.5px solid #e0e0e0;background:#fafafa;font-size:20px;cursor:pointer}
+
+  .submit-btn{width:100%;padding:14px;border-radius:10px;border:none;background:#1E3A5F;color:#fff;font-size:15px;font-weight:600;cursor:pointer;letter-spacing:.2px;transition:.15s}
+  .submit-btn:active{background:#162e4d;transform:scale(.98)}
+  .submit-btn:disabled{background:#93a3b8;cursor:not-allowed}
+
+  .result{display:none;border-radius:10px;padding:13px 15px;margin-bottom:12px;font-size:14px;line-height:1.6}
+  .result.success{background:#f0fdf4;border:1.5px solid #86efac;color:#14532d}
+  .result.error{background:#fef2f2;border:1.5px solid #fca5a5;color:#7f1d1d}
+  .result.warning{background:#fffbeb;border:1.5px solid #fde68a;color:#78350f}
+  .result strong{display:block;font-size:15px;margin-bottom:3px}
+
+  /* Camera */
+  .cam-wrap{display:none;position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:1;margin-bottom:12px}
+  .cam-wrap.open{display:block}
+  video{width:100%;height:100%;object-fit:cover;display:block}
+  .cam-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+  .cam-frame{width:58%;aspect-ratio:1;border:2.5px solid #F5A623;border-radius:10px;box-shadow:0 0 0 9999px rgba(0,0,0,.5)}
+  .cam-tip{position:absolute;bottom:10px;left:0;right:0;text-align:center;color:#fff;font-size:13px;background:rgba(0,0,0,.55);padding:6px}
+  .cam-close{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.6);border:none;color:#fff;border-radius:50%;width:34px;height:34px;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1}
+
+  /* Summary */
+  .stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .stat-box{background:#f8f9fa;border-radius:10px;padding:14px;text-align:center}
+  .stat-num{font-size:28px;font-weight:700;line-height:1}
+  .stat-label{font-size:11px;color:#888;margin-top:4px}
+  .stat-box.green .stat-num{color:#16a34a}
+  .stat-box.amber .stat-num{color:#d97706}
+  .stat-box.red .stat-num{color:#dc2626}
+
+  .refresh-btn{width:100%;padding:12px;border-radius:10px;border:1.5px solid #e0e0e0;background:#fff;font-size:14px;font-weight:500;cursor:pointer;margin-top:10px;color:#1E3A5F}
+
+  /* Setup */
+  .setup-warn{background:#fffbeb;border:1.5px solid #fde68a;border-radius:10px;padding:12px;font-size:13px;color:#92400e;margin-bottom:12px;line-height:1.6}
+  .setup-warn b{display:block;margin-bottom:3px;font-size:14px}
+  .field-label{font-size:12px;font-weight:600;color:#555;margin-bottom:5px;display:block}
+  .field-input{width:100%;padding:11px 12px;border:1.5px solid #e0e0e0;border-radius:10px;font-size:14px;background:#fafafa;color:#1a1a2e;margin-bottom:10px;outline:none}
+  .field-input:focus{border-color:#1E3A5F;background:#fff}
+  .test-btn{width:100%;padding:12px;border-radius:10px;border:1.5px solid #1E3A5F;background:#fff;color:#1E3A5F;font-size:14px;font-weight:600;cursor:pointer}
+  .conn-msg{margin-top:10px;font-size:13px;padding:10px;border-radius:8px;display:none}
+  .conn-msg.ok{background:#f0fdf4;color:#14532d;border:1px solid #86efac}
+  .conn-msg.fail{background:#fef2f2;color:#7f1d1d;border:1px solid #fca5a5}
+
+  .steps{padding-left:0;list-style:none;counter-reset:step}
+  .steps li{counter-increment:step;display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #f0f0f0;font-size:13px;color:#555;line-height:1.5}
+  .steps li::before{content:counter(step);min-width:22px;height:22px;border-radius:50%;background:#1E3A5F;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+  .steps li b{color:#1a1a2e}
+  .steps li:last-child{border:none}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-icon">🏭</div>
+  <div>
+    <h1>Gate Entry System</h1>
+    <p id="date-line">Loading...</p>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('scan')">
+    <span class="tab-icon">📷</span>Scan
+  </div>
+  <div class="tab" onclick="switchTab('summary')">
+    <span class="tab-icon">📊</span>Summary
+  </div>
+  <div class="tab" onclick="switchTab('setup')">
+    <span class="tab-icon">⚙️</span>Setup
+  </div>
+</div>
+
+<!-- ── SCAN PANEL ─────────────────────── -->
+<div id="panel-scan" class="panel active">
+  <div id="result-box" class="result"></div>
+
+  <div class="card">
+    <div class="card-label">Select Mode</div>
+    <div class="mode-row">
+      <button class="mode-btn" id="btn-in" onclick="setMode('IN')">
+        <span class="micon">🟢</span>Record IN
+      </button>
+      <button class="mode-btn" id="btn-out" onclick="setMode('OUT')">
+        <span class="micon">🔴</span>Record OUT
+      </button>
+    </div>
+    <div class="mode-hint" id="mode-hint">Tap IN or OUT, then scan QR code</div>
+  </div>
+
+  <div class="cam-wrap" id="cam-wrap">
+    <video id="cam-video" autoplay playsinline muted></video>
+    <div class="cam-overlay"><div class="cam-frame"></div></div>
+    <div class="cam-tip">Point at the QR code on the ID card</div>
+    <button class="cam-close" onclick="stopCamera()">✕</button>
+  </div>
+
+  <div class="card">
+    <div class="card-label">QR ID</div>
+    <div class="qr-input-row">
+      <input id="qr-input" type="text" placeholder="e.g. QR001" autocapitalize="characters" autocomplete="off" inputmode="text" onkeydown="if(event.key==='Enter')submitScan()">
+      <button class="cam-btn" onclick="openCamera()" title="Open camera">📷</button>
+    </div>
+    <button class="submit-btn" id="submit-btn" onclick="submitScan()">✅ Submit</button>
+  </div>
+</div>
+
+<!-- ── SUMMARY PANEL ──────────────────── -->
+<div id="panel-summary" class="panel">
+  <div class="card">
+    <div class="card-label">Today's Attendance</div>
+    <div class="stats-grid">
+      <div class="stat-box"><div class="stat-num" id="s-total">—</div><div class="stat-label">Total scanned</div></div>
+      <div class="stat-box green"><div class="stat-num" id="s-present">—</div><div class="stat-label">Present (8+ hrs)</div></div>
+      <div class="stat-box amber"><div class="stat-num" id="s-short">—</div><div class="stat-label">Short hours</div></div>
+      <div class="stat-box red"><div class="stat-num" id="s-absent">—</div><div class="stat-label">Absent / still in</div></div>
+    </div>
+    <button class="refresh-btn" onclick="loadSummary()">🔄 Refresh</button>
+  </div>
+</div>
+
+<!-- ── SETUP PANEL ────────────────────── -->
+<div id="panel-setup" class="panel">
+  <div class="setup-warn">
+    <b>⚠️ One-time setup needed</b>
+    Deploy the backend Apps Script as a Web App, then paste the URL below. Do this once — the URL is saved on this device.
+  </div>
+
+  <div class="card">
+    <div class="card-label">Web App URL</div>
+    <label class="field-label">Apps Script Web App URL:</label>
+    <input class="field-input" id="webapp-url" type="url" placeholder="https://script.google.com/macros/s/..." oninput="saveUrl()">
+    <button class="test-btn" onclick="testConnection()">🔌 Test Connection</button>
+    <div class="conn-msg" id="conn-msg"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-label">How to deploy the backend (do once)</div>
+    <ol class="steps">
+      <li>Open your <b>Google Sheet</b> → click <b>Extensions → Apps Script</b></li>
+      <li>Delete everything in the editor, paste the <b>backend script</b> (given by Claude)</li>
+      <li>Click <b>💾 Save</b></li>
+      <li>Click <b>Deploy → New deployment</b></li>
+      <li>Select type: <b>Web App</b></li>
+      <li>Execute as: <b>Me</b> &nbsp;|&nbsp; Who has access: <b>Anyone</b></li>
+      <li>Click <b>Deploy</b> → Authorize when asked</li>
+      <li>Copy the <b>Web App URL</b> that appears</li>
+      <li>Paste it in the <b>Web App URL field above</b> → tap Test</li>
+    </ol>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+let mode = null;
+let stream = null;
+let scanTick = null;
+let webAppUrl = localStorage.getItem('gateEntryUrl') || '';
+
+// Date
+const now = new Date();
+document.getElementById('date-line').textContent =
+  now.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'short',year:'numeric'});
+
+if (webAppUrl) document.getElementById('webapp-url').value = webAppUrl;
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    t.classList.toggle('active', ['scan','summary','setup'][i] === tab);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-'+tab).classList.add('active');
+  if (tab === 'summary') loadSummary();
+  if (tab !== 'scan') stopCamera();
+}
+
+function setMode(m) {
+  mode = m;
+  const bi = document.getElementById('btn-in');
+  const bo = document.getElementById('btn-out');
+  const hint = document.getElementById('mode-hint');
+  bi.className = 'mode-btn' + (m==='IN' ? ' in-active' : '');
+  bo.className = 'mode-btn' + (m==='OUT' ? ' out-active' : '');
+  hint.className = 'mode-hint ' + m.toLowerCase();
+  hint.textContent = m==='IN' ? '✅ Mode: IN — now scan or type QR ID' : '🔴 Mode: OUT — now scan or type QR ID';
+  clearResult();
+  document.getElementById('qr-input').focus();
+}
+
+function clearResult() {
+  const b = document.getElementById('result-box');
+  b.className = 'result'; b.style.display = 'none'; b.innerHTML = '';
+}
+
+function showResult(type, title, body) {
+  const b = document.getElementById('result-box');
+  b.className = 'result ' + type;
+  b.style.display = 'block';
+  b.innerHTML = `<strong>${title}</strong>${body}`;
+  b.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+async function submitScan() {
+  const qr = document.getElementById('qr-input').value.trim().toUpperCase();
+  if (!qr)  { showResult('warning','Enter QR ID','Type or scan the QR ID from the ID card.'); return; }
+  if (!mode){ showResult('warning','Select mode','Tap Record IN or Record OUT first.'); return; }
+  if (!webAppUrl){ showResult('error','Not set up','Go to the Setup tab and enter the Web App URL.'); return; }
+
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = true; btn.textContent = '⏳ Sending...';
+  showResult('warning','Sending...','Connecting to Google Sheet...');
+
+  try {
+    const url = webAppUrl + '?action=' + mode + '&qr=' + encodeURIComponent(qr);
+    const res = await fetch(url);
+    const data = await res.json();
+    if (data.status === 'ok') {
+      showResult('success', mode==='IN' ? '✅ IN Recorded' : '✅ OUT Recorded', data.message.replace(/\n/g,'<br>'));
+      document.getElementById('qr-input').value = '';
+      stopCamera();
+    } else {
+      showResult('error', '❌ Error', data.message);
+    }
+  } catch(err) {
+    showResult('error','Connection failed','Could not reach the Web App.<br>Check the URL in Setup tab and your internet.');
+  }
+  btn.disabled = false; btn.textContent = '✅ Submit';
+}
+
+async function loadSummary() {
+  if (!webAppUrl) {
+    ['s-total','s-present','s-short','s-absent'].forEach(id => document.getElementById(id).textContent='—');
+    return;
+  }
+  ['s-total','s-present','s-short','s-absent'].forEach(id => document.getElementById(id).textContent='...');
+  try {
+    const res = await fetch(webAppUrl + '?action=SUMMARY');
+    const data = await res.json();
+    if (data.status === 'ok') {
+      document.getElementById('s-total').textContent   = data.total;
+      document.getElementById('s-present').textContent = data.present;
+      document.getElementById('s-short').textContent   = data.short;
+      document.getElementById('s-absent').textContent  = data.absent;
+    }
+  } catch(e) {
+    ['s-total','s-present','s-short','s-absent'].forEach(id => document.getElementById(id).textContent='—');
+  }
+}
+
+function saveUrl() {
+  webAppUrl = document.getElementById('webapp-url').value.trim();
+  localStorage.setItem('gateEntryUrl', webAppUrl);
+}
+
+async function testConnection() {
+  saveUrl();
+  const msg = document.getElementById('conn-msg');
+  msg.style.display = 'block'; msg.className = 'conn-msg'; msg.textContent = '⏳ Testing...';
+  try {
+    const res = await fetch(webAppUrl + '?action=PING');
+    const data = await res.json();
+    if (data.status === 'ok') {
+      msg.className = 'conn-msg ok'; msg.textContent = '✅ Connected! Sheet: ' + data.sheet;
+    } else {
+      msg.className = 'conn-msg fail'; msg.textContent = '❌ Error: ' + data.message;
+    }
+  } catch(e) {
+    msg.className = 'conn-msg fail'; msg.textContent = '❌ Could not connect. Check the URL is correct.';
+  }
+}
+
+async function openCamera() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}, audio:false});
+    const video = document.getElementById('cam-video');
+    video.srcObject = stream;
+    document.getElementById('cam-wrap').classList.add('open');
+    startQrScan(video);
+  } catch(e) {
+    showResult('error','Camera blocked','Allow camera permission in your browser, or type the QR ID manually.');
+  }
+}
+
+function startQrScan(video) {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  clearInterval(scanTick);
+  scanTick = setInterval(() => {
+    if (video.readyState === video.HAVE_ENOUGH_DATA) {
+      canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+      ctx.drawImage(video, 0, 0);
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = jsQR(img.data, img.width, img.height);
+      if (code && code.data) {
+        document.getElementById('qr-input').value = code.data.trim().toUpperCase();
+        stopCamera();
+        submitScan();
+      }
+    }
+  }, 250);
+}
+
+function stopCamera() {
+  clearInterval(scanTick);
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  document.getElementById('cam-wrap').classList.remove('open');
+  document.getElementById('cam-video').srcObject = null;
+}
+</script>
+</body>
+</html>
